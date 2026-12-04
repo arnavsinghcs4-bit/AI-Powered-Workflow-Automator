@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 
 class CredentialKind(str, Enum):
     """Credential kind enumeration."""
+
     API_KEY = "api_key"
     SMTP = "smtp"
     BEARER = "bearer"
@@ -18,11 +19,13 @@ class CredentialKind(str, Enum):
 # Per-kind payload schemas
 class ApiKeyPayload(BaseModel):
     """API key credential payload."""
+
     api_key: str = Field(..., min_length=1)
 
 
 class SmtpPayload(BaseModel):
     """SMTP credential payload."""
+
     host: str = Field(..., min_length=1)
     port: int = Field(..., ge=1, le=65535)
     username: str = Field(..., min_length=1)
@@ -48,11 +51,13 @@ class SmtpPayload(BaseModel):
 
 class BearerPayload(BaseModel):
     """Bearer token credential payload."""
+
     token: str = Field(..., min_length=1)
 
 
 class BasicPayload(BaseModel):
     """Basic auth credential payload."""
+
     username: str = Field(..., min_length=1)
     password: str = Field(..., min_length=1)
 
@@ -84,13 +89,17 @@ def validate_credential_name(name: str) -> str:
 
 class CredentialBase(BaseModel):
     """Base credential schema."""
+
     name: str = Field(..., min_length=1, max_length=64)
     kind: CredentialKind
 
 
 class CredentialCreate(CredentialBase):
     """Create credential request."""
-    payload: Dict[str, Any] = Field(..., description="Credential payload, validated per kind")
+
+    payload: Dict[str, Any] = Field(
+        ..., description="Credential payload, validated per kind"
+    )
 
     @field_validator("name")
     @classmethod
@@ -108,11 +117,15 @@ class CredentialCreate(CredentialBase):
 
 class CredentialUpdate(BaseModel):
     """Update credential request (rotation)."""
-    payload: Dict[str, Any] = Field(..., description="New credential payload, validated per kind")
+
+    payload: Dict[str, Any] = Field(
+        ..., description="New credential payload, validated per kind"
+    )
 
 
 class CredentialInDB(CredentialBase):
     """Credential response (never includes decrypted value)."""
+
     id: int
     user_id: int
     created_at: str
@@ -124,6 +137,7 @@ class CredentialInDB(CredentialBase):
 
 class CredentialListItem(BaseModel):
     """Credential list item (names and kinds only)."""
+
     id: int
     name: str
     kind: CredentialKind

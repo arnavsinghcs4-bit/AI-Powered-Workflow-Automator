@@ -18,4 +18,5 @@ def test_credentials_service_imports():
     assert encryption is not None
     # Should be a MultiFernet instance (from cryptography.fernet)
     from cryptography.fernet import MultiFernet
+
     assert isinstance(encryption, MultiFernet)

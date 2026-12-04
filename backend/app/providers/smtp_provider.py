@@ -44,21 +44,33 @@ class SMTPProvider(EmailProvider):
         # Validate inputs - no CR/LF in headers
         for addr in to + (cc or []) + (bcc or []):
             if "\r" in addr or "\n" in addr:
-                return EmailResult(sent=False, recipients=to, error=f"Invalid recipient address (CR/LF): {addr}")
+                return EmailResult(
+                    sent=False,
+                    recipients=to,
+                    error=f"Invalid recipient address (CR/LF): {addr}",
+                )
         if "\r" in subject or "\n" in subject:
-            return EmailResult(sent=False, recipients=to, error="Subject must not contain CR/LF")
+            return EmailResult(
+                sent=False, recipients=to, error="Subject must not contain CR/LF"
+            )
         sender = from_email or self.sender_email
         if "\r" in sender or "\n" in sender:
-            return EmailResult(sent=False, recipients=to, error="From address must not contain CR/LF")
+            return EmailResult(
+                sent=False, recipients=to, error="From address must not contain CR/LF"
+            )
 
         # Cap recipient count
         all_recipients = list(to) + (cc or []) + (bcc or [])
         if len(all_recipients) > 100:
-            return EmailResult(sent=False, recipients=to, error="Too many recipients (max 100)")
+            return EmailResult(
+                sent=False, recipients=to, error="Too many recipients (max 100)"
+            )
 
         # Cap body size (1MB)
         if len(body.encode("utf-8")) > 1_048_576:
-            return EmailResult(sent=False, recipients=to, error="Body too large (max 1MB)")
+            return EmailResult(
+                sent=False, recipients=to, error="Body too large (max 1MB)"
+            )
 
         # Validate SMTP host via SSRF protection (same as http_request)
         try:
@@ -67,7 +79,11 @@ class SMTPProvider(EmailProvider):
             test_url = f"http://{self.host}:{self.port}"
             resolve_and_validate(test_url)
         except SsrfError as e:
-            return EmailResult(sent=False, recipients=to, error=f"SMTP host SSRF validation failed: {e}")
+            return EmailResult(
+                sent=False,
+                recipients=to,
+                error=f"SMTP host SSRF validation failed: {e}",
+            )
 
         # Build message
         msg = EmailMessage()

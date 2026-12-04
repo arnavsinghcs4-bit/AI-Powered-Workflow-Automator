@@ -28,10 +28,8 @@ class TestSecretsOutsideStep:
                         "config": {
                             "method": "GET",
                             "url": "http://example.com",
-                            "headers": {
-                                "Authorization": "{{secrets.API_KEY}}"
-                            }
-                        }
+                            "headers": {"Authorization": "{{secrets.API_KEY}}"},
+                        },
                     }
                 ]
             },

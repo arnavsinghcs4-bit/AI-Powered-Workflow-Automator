@@ -88,7 +88,10 @@ def _reset_stale_runs() -> None:
                 "AND claimed_at < (now() - interval ':lease_minutes minutes') "
                 "AND recovery_attempts >= :max_attempts"
             ),
-            {"lease_minutes": STALE_LEASE_MINUTES, "max_attempts": MAX_RECOVERY_ATTEMPTS}
+            {
+                "lease_minutes": STALE_LEASE_MINUTES,
+                "max_attempts": MAX_RECOVERY_ATTEMPTS,
+            },
         )
 
         # Then, reset remaining stale runs to pending and increment recovery_attempts
@@ -101,7 +104,10 @@ def _reset_stale_runs() -> None:
                 "AND recovery_attempts < :max_attempts "
                 "RETURNING id"
             ),
-            {"lease_minutes": STALE_LEASE_MINUTES, "max_attempts": MAX_RECOVERY_ATTEMPTS}
+            {
+                "lease_minutes": STALE_LEASE_MINUTES,
+                "max_attempts": MAX_RECOVERY_ATTEMPTS,
+            },
         )
         session.commit()
 

@@ -31,6 +31,7 @@ class TestSecretValueLeakage:
 
         # Verify the encrypted_value does not contain plaintext
         from app.credentials.models import Credential
+
         raw_cred = await db_session.get(Credential, cred.id)
         assert raw_cred.encrypted_value != b"sh0rt"
         assert b"super_secret" not in raw_cred.encrypted_value

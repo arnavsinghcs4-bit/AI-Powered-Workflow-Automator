@@ -91,6 +91,7 @@ Output only the JSON object matching the schema."""
 
         try:
             from jsonschema import validate, ValidationError
+
             validate(instance=output, schema=json_schema)
         except ImportError:
             # If jsonschema not available, skip validation in dev

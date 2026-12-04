@@ -141,7 +141,10 @@ class TestLLMExtractExecute:
             CredentialCreate(
                 name="extract_cred",
                 kind=CredentialKind.API_KEY,
-                payload={"api_key": "sk-test-12345", "model": "claude-3-haiku-20240307"},
+                payload={
+                    "api_key": "sk-test-12345",
+                    "model": "claude-3-haiku-20240307",
+                },
             ),
             user.id,
         )
@@ -149,7 +152,10 @@ class TestLLMExtractExecute:
         step = LLMExtractStep(
             config={
                 "prompt": "Extract the key-value pairs from the text.",
-                "json_schema": {"type": "object", "properties": {"name": {"type": "string"}}},
+                "json_schema": {
+                    "type": "object",
+                    "properties": {"name": {"type": "string"}},
+                },
                 "credential": "extract_cred",
             },
             credential_resolver=lambda name: await cred,
@@ -167,11 +173,13 @@ class TestLLMExtractExecute:
 
         with patch("app.steps.llm_extract.AnthropicProvider") as MockProvider:
             mock_provider = AsyncMock()
-            mock_provider.complete = AsyncMock(return_value=MagicMock(
-                output={"name": "Test Value"},
-                input_tokens=50,
-                output_tokens=25,
-            ))
+            mock_provider.complete = AsyncMock(
+                return_value=MagicMock(
+                    output={"name": "Test Value"},
+                    input_tokens=50,
+                    output_tokens=25,
+                )
+            )
             mock_provider.close = AsyncMock()
             MockProvider.return_value = mock_provider
 

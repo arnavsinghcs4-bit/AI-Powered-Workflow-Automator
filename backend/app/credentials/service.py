@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timezone, timedelta
 from typing import Optional
 
-from cryptography.fernet import Fernet,MultiFernet
+from cryptography.fernet import Fernet, MultiFernet
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,16 +22,19 @@ from app.credentials.schemas import (
 
 class CredentialNotFound(Exception):
     """Raised when a credential is not found."""
+
     pass
 
 
 class CredentialValidationError(Exception):
     """Raised when credential validation fails."""
+
     pass
 
 
 class EncryptionKeyError(Exception):
     """Raised when encryption key is missing or invalid."""
+
     pass
 
 
@@ -46,7 +49,9 @@ def _get_encryption() -> MultiFernet:
     """Build the encryption object from SECRETS_ENCRYPTION_KEY (comma-separated for rotation)."""
     key_env = os.getenv("SECRETS_ENCRYPTION_KEY")
     if not key_env:
-        raise EncryptionKeyError("SECRETS_ENCRYPTION_KEY environment variable is required")
+        raise EncryptionKeyError(
+            "SECRETS_ENCRYPTION_KEY environment variable is required"
+        )
 
     # First key encrypts; all keys can decrypt (rotation).
     keys = [k.strip() for k in key_env.split(",") if k.strip()]
@@ -58,7 +63,9 @@ def _get_encryption() -> MultiFernet:
         try:
             fernets.append(Fernet(key.encode()))
         except ValueError as e:
-            raise EncryptionKeyError("Invalid Fernet key in SECRETS_ENCRYPTION_KEY") from e
+            raise EncryptionKeyError(
+                "Invalid Fernet key in SECRETS_ENCRYPTION_KEY"
+            ) from e
     return MultiFernet(fernets)
 
 
@@ -205,7 +212,9 @@ async def list_credentials(
 ) -> list[CredentialListItem]:
     """List user's credentials (names and kinds only, no values)."""
     result = await db.execute(
-        select(Credential).where(Credential.user_id == user_id).order_by(Credential.name)
+        select(Credential)
+        .where(Credential.user_id == user_id)
+        .order_by(Credential.name)
     )
     credentials = result.scalars().all()
     return [
@@ -282,7 +291,9 @@ async def get_llm_token_usage(db: AsyncSession, user_id: int) -> int:
     """Get total tokens used by a user in the current budget window (1 hour)."""
     window_start = datetime.now(timezone.utc) - timedelta(hours=1)
     result = await db.execute(
-        select(func.coalesce(func.sum(LLMCall.input_tokens + LLMCall.output_tokens), 0)).where(
+        select(
+            func.coalesce(func.sum(LLMCall.input_tokens + LLMCall.output_tokens), 0)
+        ).where(
             LLMCall.user_id == user_id,
             LLMCall.created_at >= window_start,
         )

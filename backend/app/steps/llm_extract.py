@@ -42,7 +42,11 @@ class LLMExtractStep(Step):
 
         # Optional temperature (default 0.0)
         temperature = config.get("temperature", 0.0)
-        if not isinstance(temperature, (int, float)) or temperature < 0 or temperature > 2:
+        if (
+            not isinstance(temperature, (int, float))
+            or temperature < 0
+            or temperature > 2
+        ):
             raise ValueError("config.temperature must be a number between 0 and 2")
         self.temperature = float(temperature)
 
@@ -78,7 +82,11 @@ class LLMExtractStep(Step):
         if model is not None and not isinstance(model, str):
             raise ValueError("config.model must be a string")
         temperature = config.get("temperature", 0.0)
-        if not isinstance(temperature, (int, float)) or temperature < 0 or temperature > 2:
+        if (
+            not isinstance(temperature, (int, float))
+            or temperature < 0
+            or temperature > 2
+        ):
             raise ValueError("config.temperature must be a number between 0 and 2")
         max_tokens = config.get("max_tokens", 4096)
         if not isinstance(max_tokens, int) or max_tokens <= 0:
@@ -160,6 +168,7 @@ class LLMExtractStep(Step):
             # Check token budget if available
             if self.token_budget is not None and self.user_id is not None:
                 from app.credentials.service import get_llm_token_usage
+
                 used = await get_llm_token_usage(self.user_id)
                 estimated_input = len(prompt) // 4  # rough estimate
                 if used + estimated_input + self.max_tokens > self.token_budget:
@@ -199,6 +208,7 @@ class LLMExtractStep(Step):
             if self.step_run_id is not None and self.user_id is not None:
                 try:
                     from app.credentials.service import record_llm_call
+
                     await record_llm_call(
                         step_run_id=self.step_run_id,
                         user_id=self.user_id,

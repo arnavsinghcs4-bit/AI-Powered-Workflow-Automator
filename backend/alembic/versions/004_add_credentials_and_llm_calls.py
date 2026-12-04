@@ -111,7 +111,12 @@ def upgrade() -> None:
         op.execute("REVOKE ALL ON llm_calls FROM anon, authenticated;")
 
     # ---- Phase 4 additions to runs table ----
-    op.add_column("runs", sa.Column("recovery_attempts", sa.Integer(), server_default="0", nullable=False))
+    op.add_column(
+        "runs",
+        sa.Column(
+            "recovery_attempts", sa.Integer(), server_default="0", nullable=False
+        ),
+    )
 
 
 def downgrade() -> None:

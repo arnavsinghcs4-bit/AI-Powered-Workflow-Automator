@@ -121,9 +121,7 @@ class WebhookOutStep(Step):
 
         # Resolve headers
         try:
-            headers = {
-                k: resolve(v, ctx.variables) for k, v in self.headers.items()
-            }
+            headers = {k: resolve(v, ctx.variables) for k, v in self.headers.items()}
         except KeyError as e:
             return StepResult(
                 outcome=StepOutcome.FAILED,
@@ -141,7 +139,9 @@ class WebhookOutStep(Step):
             try:
                 cred_payload = await self.credential_resolver(self.credential_name)
                 # Apply credential based on kind
-                kind = cred_payload.get("kind") if isinstance(cred_payload, dict) else None
+                kind = (
+                    cred_payload.get("kind") if isinstance(cred_payload, dict) else None
+                )
                 if kind == "api_key":
                     # Assume API key goes in Authorization header as Bearer
                     api_key = cred_payload.get("api_key") or cred_payload.get("token")
@@ -156,7 +156,10 @@ class WebhookOutStep(Step):
                     password = cred_payload.get("password")
                     if username and password:
                         import base64
-                        auth = base64.b64encode(f"{username}:{password}".encode()).decode()
+
+                        auth = base64.b64encode(
+                            f"{username}:{password}".encode()
+                        ).decode()
                         headers["Authorization"] = f"Basic {auth}"
             except Exception as e:
                 return StepResult(
@@ -196,9 +199,7 @@ class WebhookOutStep(Step):
 
             if response.status_code in self.retry_on_status:
                 if attempt < attempts - 1:
-                    last_error = (
-                        f"retryable status {response.status_code} on attempt {attempt + 1}"
-                    )
+                    last_error = f"retryable status {response.status_code} on attempt {attempt + 1}"
                     continue
                 return StepResult(
                     outcome=StepOutcome.FAILED,

@@ -191,7 +191,9 @@ class TestCredentialCRUDWithUserIsolation:
         assert not hasattr(result, "payload") or result.payload is None
 
     @pytest.mark.asyncio
-    async def test_decrypt_credential_returns_actual_value(self, db_session: AsyncSession):
+    async def test_decrypt_credential_returns_actual_value(
+        self, db_session: AsyncSession
+    ):
         """Test that decrypt_credential returns the actual value."""
         user = User(email="decrypt-test@example.com", password_hash="$2b$12$test")
         db_session.add(user)
@@ -277,7 +279,9 @@ class TestLLMTokenBudget:
         await db_session.commit()
         await db_session.refresh(pipeline)
 
-        version = PipelineVersion(pipeline_id=pipeline.id, version_number=1, definition={})
+        version = PipelineVersion(
+            pipeline_id=pipeline.id, version_number=1, definition={}
+        )
         db_session.add(version)
         await db_session.commit()
         await db_session.refresh(version)
@@ -293,6 +297,7 @@ class TestLLMTokenBudget:
         await db_session.refresh(run)
 
         from app.pipelines.models import StepRun
+
         step_run = StepRun(
             run_id=run.id,
             node_id="step1",
@@ -335,7 +340,9 @@ class TestLLMTokenBudget:
         await db_session.commit()
         await db_session.refresh(pipeline)
 
-        version = PipelineVersion(pipeline_id=pipeline.id, version_number=1, definition={})
+        version = PipelineVersion(
+            pipeline_id=pipeline.id, version_number=1, definition={}
+        )
         db_session.add(version)
         await db_session.commit()
         await db_session.refresh(version)
@@ -351,9 +358,28 @@ class TestLLMTokenBudget:
         await db_session.refresh(run)
 
         from app.pipelines.models import StepRun
-        step_run1 = StepRun(run_id=run.id, node_id="step1", step_type="llm_extract", status="succeeded", attempt=1)
-        step_run2 = StepRun(run_id=run.id, node_id="step2", step_type="llm_extract", status="succeeded", attempt=1)
-        step_run3 = StepRun(run_id=run.id, node_id="step3", step_type="llm_extract", status="failed", attempt=1)
+
+        step_run1 = StepRun(
+            run_id=run.id,
+            node_id="step1",
+            step_type="llm_extract",
+            status="succeeded",
+            attempt=1,
+        )
+        step_run2 = StepRun(
+            run_id=run.id,
+            node_id="step2",
+            step_type="llm_extract",
+            status="succeeded",
+            attempt=1,
+        )
+        step_run3 = StepRun(
+            run_id=run.id,
+            node_id="step3",
+            step_type="llm_extract",
+            status="failed",
+            attempt=1,
+        )
         db_session.add_all([step_run1, step_run2, step_run3])
         await db_session.commit()
         await db_session.refresh(step_run1)
@@ -420,6 +446,7 @@ class TestCredentialValueLeakage:
         cred = await create_credential(db_session, payload, user.id)
 
         from app.execution.serializers import redact
+
         response = await get_credential(db_session, cred.id, user.id)
         response_dict = response.model_dump()
 
@@ -436,12 +463,16 @@ class TestCredentialValueLeakage:
         await db_session.refresh(user)
 
         # Create a proper pipeline/version/run/step_run for linking
-        pipeline = Pipeline(user_id=user.id, name="test-pipeline-meta", description="test")
+        pipeline = Pipeline(
+            user_id=user.id, name="test-pipeline-meta", description="test"
+        )
         db_session.add(pipeline)
         await db_session.commit()
         await db_session.refresh(pipeline)
 
-        version = PipelineVersion(pipeline_id=pipeline.id, version_number=1, definition={})
+        version = PipelineVersion(
+            pipeline_id=pipeline.id, version_number=1, definition={}
+        )
         db_session.add(version)
         await db_session.commit()
         await db_session.refresh(version)
@@ -457,6 +488,7 @@ class TestCredentialValueLeakage:
         await db_session.refresh(run)
 
         from app.pipelines.models import StepRun
+
         step_run = StepRun(
             run_id=run.id,
             node_id="step1",
@@ -481,7 +513,9 @@ class TestCredentialValueLeakage:
         )
 
         # Query raw llm_calls - should only have metadata, not actual content
-        calls = await db_session.execute(select(LLMCall).where(LLMCall.user_id == user.id))
+        calls = await db_session.execute(
+            select(LLMCall).where(LLMCall.user_id == user.id)
+        )
         call = calls.scalar_one()
         call_dict = call.__dict__
 

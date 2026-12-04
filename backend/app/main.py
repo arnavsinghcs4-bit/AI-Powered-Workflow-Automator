@@ -27,8 +27,11 @@ async def lifespan(app: FastAPI):
     logger.info("Application starting...")
     # Initialize encryption early - validates SECRETS_ENCRYPTION_KEY in non-dev
     if os.getenv("SECRETS_ENCRYPTION_KEY") is None and os.getenv("ENV") != "dev":
-        logger.warning("SECRETS_ENCRYPTION_KEY not set - encryption will fail on credential operations")
+        logger.warning(
+            "SECRETS_ENCRYPTION_KEY not set - encryption will fail on credential operations"
+        )
     from app.credentials.service import get_encryption
+
     get_encryption()  # Initialize encryption at startup
     yield
     logger.info("Application shutting down...")

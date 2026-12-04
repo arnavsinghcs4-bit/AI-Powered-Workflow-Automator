@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 @dataclass
 class HTTPResponse:
     """HTTP response from provider."""
+
     status_code: int
     headers: Dict[str, str]
     body: bytes
@@ -15,6 +16,7 @@ class HTTPResponse:
 
 class HTTPClient:
     """Abstract HTTP client interface."""
+
     async def request(
         self,
         method: str,
@@ -30,6 +32,7 @@ class HTTPClient:
 @dataclass
 class EmailResult:
     """Result from sending email."""
+
     sent: bool
     recipients: List[str]
     error: Optional[str] = None
@@ -37,6 +40,7 @@ class EmailResult:
 
 class EmailProvider:
     """Abstract email provider interface."""
+
     async def send(
         self,
         *,
@@ -53,6 +57,7 @@ class EmailProvider:
 @dataclass
 class LLMResult:
     """Result from LLM completion."""
+
     output: Dict[str, Any]
     input_tokens: int
     output_tokens: int
@@ -61,6 +66,7 @@ class LLMResult:
 
 class LLMProvider:
     """Abstract LLM provider interface."""
+
     async def complete(
         self,
         *,

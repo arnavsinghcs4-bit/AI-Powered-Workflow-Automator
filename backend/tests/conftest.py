@@ -16,7 +16,6 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import NullPool
 
 
-
 # Force-set test environment BEFORE any app imports (setdefault would lose to CI)
 os.environ["ENABLE_RATE_LIMITING"] = "false"
 os.environ["JWT_SECRET"] = "test-secret-key-at-least-32-characters-long-12345"

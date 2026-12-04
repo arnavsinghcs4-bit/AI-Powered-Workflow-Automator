@@ -19,6 +19,7 @@ from app.models import Base
 
 class CredentialKind(str):
     """Credential kind enumeration stored as VARCHAR."""
+
     API_KEY = "api_key"
     SMTP = "smtp"
     BEARER = "bearer"

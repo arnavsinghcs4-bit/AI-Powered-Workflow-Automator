@@ -120,14 +120,21 @@ class TestWebhookOutExecute:
 
         with patch("app.steps.webhook_out.SharedHTTPClient") as MockClient:
             mock_client = AsyncMock()
-            mock_client.request = AsyncMock(return_value=type('obj', (object,), {
-                'status_code': 200,
-                'body': b'{"ok": true}',
-                'headers': {},
-            })())
+            mock_client.request = AsyncMock(
+                return_value=type(
+                    "obj",
+                    (object,),
+                    {
+                        "status_code": 200,
+                        "body": b'{"ok": true}',
+                        "headers": {},
+                    },
+                )()
+            )
             MockClient.return_value = mock_client
 
             from app.steps.base import StepContext, StepOutcome
+
             step = WebhookOutStep(
                 config={
                     "method": "POST",
@@ -152,10 +159,13 @@ class TestWebhookOutExecute:
         """SSRF error propagates as step failure."""
         with patch("app.steps.webhook_out.SharedHTTPClient") as MockClient:
             mock_client = AsyncMock()
-            mock_client.request = AsyncMock(side_effect=SsrfError("SSRF blocked: metadata service"))
+            mock_client.request = AsyncMock(
+                side_effect=SsrfError("SSRF blocked: metadata service")
+            )
             MockClient.return_value = mock_client
 
             from app.steps.base import StepContext, StepOutcome
+
             step = WebhookOutStep(
                 config={
                     "method": "POST",
