@@ -1,7 +1,6 @@
 """Celery worker configuration."""
 
 from celery import Celery
-from celery.schedules import crontab
 
 from app.config import config
 

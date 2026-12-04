@@ -59,7 +59,7 @@ class TestWebhookOutHeaderInjection:
 
     def test_rejects_header_injection_in_url(self):
         """URL with header injection characters is rejected."""
-        step = WebhookOutStep(
+        WebhookOutStep(
             config={
                 "method": "POST",
                 "url": "http://example.com/hook\r\nX-Injection: evil",
@@ -69,7 +69,7 @@ class TestWebhookOutHeaderInjection:
 
     def test_rejects_header_injection_in_headers(self):
         """Header injection in config headers is caught."""
-        step = WebhookOutStep(
+        WebhookOutStep(
             config={
                 "method": "POST",
                 "url": "http://example.com/hook",
@@ -84,7 +84,7 @@ class TestWebhookOutRecipientBodyCaps:
 
     def test_body_size_cap(self):
         """Large body is truncated or rejected."""
-        step = WebhookOutStep(
+        WebhookOutStep(
             config={
                 "method": "POST",
                 "url": "http://example.com/hook",
@@ -100,7 +100,7 @@ class TestWebhookOutExecute:
     @pytest.mark.asyncio
     async def test_successful_post(self, db_session):
         """Successful webhook execution with valid credential."""
-        from app.credentials.service import create_credential, get_credential_by_name
+        from app.credentials.service import create_credential
         from app.credentials.models import CredentialKind
         from app.models import User
 

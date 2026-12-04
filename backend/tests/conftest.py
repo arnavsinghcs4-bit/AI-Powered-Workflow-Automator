@@ -1,6 +1,5 @@
 """Testing configuration and fixtures."""
 import os
-from cryptography.fernet import Fernet
 
 from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import urlparse

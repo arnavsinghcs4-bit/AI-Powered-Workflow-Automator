@@ -38,7 +38,6 @@ class TestSecretsOutsideStep:
         )
 
         # The secrets.x template outside credential field should trigger validation
-        from app.pipelines.routes import create_pipeline
         from app.main import app
 
         with app.test_client() as client:

@@ -74,7 +74,6 @@ class TestEmailSendExecute:
             MockProvider.return_value = mock_provider
 
             from app.steps.email_send import EmailSendStep
-            from app.steps.base import StepContext
 
             step = EmailSendStep(
                 config={
@@ -102,7 +101,7 @@ class TestEmailSendExecute:
     async def test_smtp_send_fails_gracefully(self, db_session):
         """SMTP send failure is caught as step failure."""
         from app.steps.email_send import EmailSendStep
-        from app.steps.base import StepContext, StepOutcome
+        from app.steps.base import StepOutcome
 
         user = User(email="email-fail@example.com", password_hash="$2b$12$test")
         db_session.add(user)

@@ -16,7 +16,7 @@ async def auth_client(client, test_user):  # noqa: F811 - test_user fixture prov
 
 
 @pytest.fixture
-async def auth_client2(db_session):
+async def auth_client2(client, db_session):
     """Second authenticated test client for cross-user isolation tests."""
     from app.database import get_session
     from app.main import app

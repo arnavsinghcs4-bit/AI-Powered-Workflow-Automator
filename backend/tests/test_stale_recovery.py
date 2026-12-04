@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 
 from app.credentials.models import Credential  # noqa: F401 - required before User model registration
 from app.models import User
-from app.pipelines.models import Run, StepRun
+from app.pipelines.models import Run
 
 
 class TestStaleRunRecovery:

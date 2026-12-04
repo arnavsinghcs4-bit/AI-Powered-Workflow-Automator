@@ -1,7 +1,5 @@
 """Tests to catch import-time failures."""
 
-import pytest
-
 
 def test_app_main_imports_without_error():
     """Test that app.main can be imported with test environment set."""
