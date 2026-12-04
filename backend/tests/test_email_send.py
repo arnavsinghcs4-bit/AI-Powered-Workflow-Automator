@@ -82,7 +82,7 @@ class TestEmailSendExecute:
                     "body": "Test body content",
                     "credential": "smtp_cred",
                 },
-                credential_resolver=lambda name: AsyncMock(return_value=await cred),
+                credential_resolver=AsyncMock(return_value=cred),
             )
 
             ctx = StepContext(

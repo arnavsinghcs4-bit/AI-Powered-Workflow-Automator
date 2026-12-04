@@ -63,7 +63,7 @@ class TestLLMExtractRetry:
                 "token_budget": 10,  # Very low budget
                 "max_tokens": 100,
             },
-            credential_resolver=lambda name: await cred,
+            credential_resolver=AsyncMock(return_value=cred),
             user_id=user.id,
             step_run_id=1,
         )
@@ -158,7 +158,7 @@ class TestLLMExtractExecute:
                 },
                 "credential": "extract_cred",
             },
-            credential_resolver=lambda name: await cred,
+            credential_resolver=AsyncMock(return_value=cred),
             user_id=user.id,
             step_run_id=1,
         )
