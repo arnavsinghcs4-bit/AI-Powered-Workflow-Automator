@@ -15,7 +15,6 @@ from app.auth.routes import limiter
 from app.credentials import router as credentials_router
 from app.health import router as health_router
 from app.pipelines import router as pipelines_router
-from app.credentials import router as credentials_router
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)

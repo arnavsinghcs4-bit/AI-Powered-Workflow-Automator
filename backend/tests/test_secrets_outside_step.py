@@ -11,7 +11,6 @@ class TestSecretsOutsideStep:
         """POST /pipelines with {{secrets.x}} outside a step's credential field returns 422."""
         from app.models import User
         from app.pipelines.schemas import PipelineCreate
-        from app.steps.base import StepContext, StepOutcome
 
         user = User(email="test@example.com", password_hash="$2b$12$test")
         db_session.add(user)
@@ -38,7 +37,6 @@ class TestSecretsOutsideStep:
             },
         )
 
-        # Using ORM to validate the pipeline - should fail
         # The secrets.x template outside credential field should trigger validation
         from app.pipelines.routes import create_pipeline
         from app.main import app

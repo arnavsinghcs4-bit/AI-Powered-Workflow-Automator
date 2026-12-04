@@ -39,15 +39,13 @@ from app.worker.database import sync_engine
 # Sync session factory for the worker's sync loop.
 _sync_session_maker = sessionmaker(bind=sync_engine, expire_on_commit=False)
 
-<<<<<<< HEAD
-# Token budget per run (1 hour window)
-DEFAULT_TOKEN_BUDGET = 100000
-=======
 # Stale run recovery configuration
 STALE_LEASE_MINUTES = 5  # Claim lease duration
 MAX_RECOVERY_ATTEMPTS = 3  # Cap on recovery attempts before marking failed
 STALE_CHECK_INTERVAL = 60  # Seconds between beat task runs
->>>>>>> phase4-secrets-and-steps
+
+# Token budget per run (1 hour window)
+DEFAULT_TOKEN_BUDGET = 100000
 
 
 def _atomic_claim(run_id: int) -> int | None:
@@ -73,11 +71,7 @@ def _atomic_claim(run_id: int) -> int | None:
 
 
 def _reset_stale_runs() -> None:
-<<<<<<< HEAD
-    """Re-claim runs that have been running longer than the lease window."""
-=======
     """Re-claim runs that have been running longer than the lease window.
->>>>>>> phase4-secrets-and-steps
 
     Implements capped recovery attempts:
     - Runs with recovery_attempts >= MAX_RECOVERY_ATTEMPTS are marked failed
@@ -115,9 +109,6 @@ def _reset_stale_runs() -> None:
 
 @shared_task(bind=True, name="scheduler.reset_stale_runs")
 def reset_stale_runs_task(self) -> None:
-<<<<<<< HEAD
-    """Celery beat task to reset stale runs."""
-=======
     """Celery beat task for stale run recovery.
 
     Runs every STALE_CHECK_INTERVAL seconds (default 60s).
@@ -126,7 +117,6 @@ def reset_stale_runs_task(self) -> None:
     At-least-once semantics: stale recovery makes runs pending; workers re-claim
     and re-process. Duplicate processing prevented by atomic claim check.
     """
->>>>>>> phase4-secrets-and-steps
     _reset_stale_runs()
 
 
@@ -226,7 +216,6 @@ def submit_run(
         from app.worker.database import get_sync_engine
         from app.credentials.models import Credential
         from app.credentials.service import get_encryption
-        import json
 
         if run_user_id is None:
             raise ValueError("run_user_id not available")

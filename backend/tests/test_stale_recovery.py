@@ -8,9 +8,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import QueuePool
 
-# Import Credential first to register it in the SQLAlchemy registry before User
-# User has a relationship to Credential which requires Credential to be defined
-from app.credentials.models import Credential  # noqa: F401
+from app.credentials.models import Credential  # noqa: F401 - required before User model registration
 from app.models import User
 from app.pipelines.models import Run, StepRun
 

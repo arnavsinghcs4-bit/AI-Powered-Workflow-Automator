@@ -364,7 +364,6 @@ class TestSubmitRunTask:
     ):
         """Test idempotent re-delivery: submitting same run twice."""
         run = pending_run["run"]
-        step_run = pending_run["step_run"]
         version = pending_run["version"]
 
         mock_factory, call_count = self._make_mock_client(

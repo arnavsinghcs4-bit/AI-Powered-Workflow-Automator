@@ -1,6 +1,10 @@
 """Tests for Phase 4 secret value leakage across API responses, step_runs, llm_calls, and logs."""
 import pytest
 
+from app.credentials.schemas import CredentialCreate
+from app.credentials.models import CredentialKind
+from app.models import User
+
 
 class TestSecretValueLeakage:
     """Test that secret values never appear in responses, storage, or logs."""
@@ -9,8 +13,6 @@ class TestSecretValueLeakage:
     async def test_secret_absent_from_api_response(self, db_session):
         """Decrypted secret value is absent from API responses, step_runs, llm_calls and logs."""
         from app.credentials.service import create_credential
-        from app.credentials.models import CredentialKind
-        from app.models import User
 
         user = User(email="leak-test@example.com", password_hash="$2b$12$test")
         db_session.add(user)

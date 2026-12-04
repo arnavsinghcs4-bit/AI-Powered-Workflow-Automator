@@ -103,7 +103,7 @@ class WebhookOutStep(Step):
             raise ValueError("config.credential must be a string")
 
     async def execute(self, ctx: StepContext) -> StepResult:
-        import time
+        # time is already imported at module level
 
         # Resolve URL
         try:

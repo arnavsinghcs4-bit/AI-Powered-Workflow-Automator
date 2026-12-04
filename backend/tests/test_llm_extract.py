@@ -2,8 +2,10 @@
 import pytest
 from unittest.mock import AsyncMock, patch, MagicMock
 
+from app.steps.base import StepContext, StepOutcome
 from app.steps.llm_extract import LLMExtractStep
-from app.steps.base import StepContext, StepOutcome, StepResult
+from app.models import User
+from app.credentials.schemas import CredentialCreate
 
 
 class TestLLMExtractSchemaValidation:

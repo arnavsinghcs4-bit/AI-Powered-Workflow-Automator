@@ -1,33 +1,23 @@
 """Tests for Phase 4 secrets management - credentials and llm_calls."""
 
-import json
-from datetime import datetime, timezone, timedelta
-from unittest.mock import AsyncMock, MagicMock, patch
-
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.credentials.models import Credential, LLMCall
 from app.credentials.schemas import (
     CredentialCreate,
     CredentialUpdate,
-    CredentialListItem,
-    CREDENTIAL_PAYLOAD_SCHEMAS,
     CredentialKind,
-    validate_credential_name,
 )
 from app.credentials.service import (
     create_credential,
     get_credential,
-    get_credential_by_name,
     decrypt_credential,
     list_credentials,
     update_credential,
-    delete_credential,
     get_llm_token_usage,
     record_llm_call,
-    get_encryption,
 )
 from app.models import User
 from app.pipelines.models import Pipeline, PipelineVersion, Run
@@ -169,7 +159,7 @@ class TestCredentialCRUDWithUserIsolation:
             kind=CredentialKind.API_KEY,
             payload={"api_key": "sh0rt"},  # Short secret to test redaction
         )
-        cred = await create_credential(db_session, payload, user.id)
+        _cred = await create_credential(db_session, payload, user.id)
 
         creds = await list_credentials(db_session, user.id)
         assert len(creds) == 1
@@ -263,7 +253,7 @@ class TestCredentialCRUDWithUserIsolation:
 
         # Rotate the token
         update_payload = CredentialUpdate(payload={"token": "new_token_456"})
-        updated = await update_credential(db_session, cred.id, user.id, update_payload)
+        _updated = await update_credential(db_session, cred.id, user.id, update_payload)
 
         # Verify new token works after decrypt
         decrypted = await decrypt_credential(db_session, cred.id, user.id)

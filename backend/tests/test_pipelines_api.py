@@ -4,7 +4,7 @@ import pytest
 
 
 @pytest.fixture
-async def auth_client(client, test_user):
+async def auth_client(client, test_user):  # noqa: F811 - test_user fixture provides the user
     """Test client with authenticated user."""
     login = await client.post(
         "/auth/login",
@@ -23,7 +23,7 @@ async def auth_client2(db_session):
     from httpx import AsyncClient
 
     # Create second user
-    user = await client.post(
+    _ = await client.post(
         "/auth/register",
         json={"email": "user2@test.com", "password": "SecurePassword123"},
     )
@@ -259,7 +259,7 @@ class TestPipelineRun:
                 },
             },
         )
-        v1_id = v1_resp.json()["id"]
+        _ = v1_resp.json()["id"]
 
         # Create v2
         v2_resp = await auth_client.post(
@@ -327,7 +327,7 @@ class TestPipelineRun:
                 },
             },
         )
-        v2_id = v2_resp.json()["id"]
+        _ = v2_resp.json()["id"]
 
         # Run with explicit v1
         response = await auth_client.post(

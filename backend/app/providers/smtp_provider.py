@@ -4,7 +4,7 @@ import aiosmtplib
 from email.message import EmailMessage
 from typing import List, Optional
 
-from app.providers.base import EmailProvider
+from app.providers.base import EmailProvider, EmailResult
 from app.steps.ssrf import resolve_and_validate, SsrfError
 
 
