@@ -2,11 +2,8 @@
 
 import pytest
 from datetime import datetime, timezone, timedelta
-from unittest.mock import AsyncMock, MagicMock
 
 from sqlalchemy import select, text
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import QueuePool
 
 from app.credentials.models import Credential  # noqa: F401 - required before User model registration
 from app.models import User

@@ -3,6 +3,8 @@ import pytest
 from unittest.mock import AsyncMock, patch
 
 from app.steps.base import StepContext, StepOutcome
+from app.credentials.schemas import CredentialCreate
+from app.models import User
 
 
 class TestEmailSendSsrf:

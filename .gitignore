@@ -26,6 +26,7 @@ wheels/
 *.egg-info/
 .venv/
 venv/
+venv313-old2/
 
 # Node
 node_modules/
@@ -47,3 +48,6 @@ Thumbs.db
 
 # Docker
 .docker/
+
+# Graphify
+graphify-out/

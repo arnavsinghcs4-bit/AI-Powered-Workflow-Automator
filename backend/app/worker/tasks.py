@@ -24,13 +24,12 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from typing import Any
 
 from celery import shared_task
 from sqlalchemy import select, update, text
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.exc import SQLAlchemyError
 
 from app.execution.logging import set_logger
 from app.pipelines.models import Run, StepRun

@@ -3,13 +3,12 @@
 import os
 import json
 from datetime import datetime, timezone, timedelta
-from typing import Optional, List
+from typing import Optional
 
 from cryptography.fernet import Fernet,MultiFernet
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import config
 from app.credentials.models import Credential, LLMCall
 from app.credentials.schemas import (
     CredentialCreate,
@@ -19,7 +18,6 @@ from app.credentials.schemas import (
     CREDENTIAL_PAYLOAD_SCHEMAS,
     CredentialKind,
 )
-from app.models import User
 
 
 class CredentialNotFound(Exception):
@@ -204,7 +202,7 @@ async def decrypt_credential(
 async def list_credentials(
     db: AsyncSession,
     user_id: int,
-) -> List[CredentialListItem]:
+) -> list[CredentialListItem]:
     """List user's credentials (names and kinds only, no values)."""
     result = await db.execute(
         select(Credential).where(Credential.user_id == user_id).order_by(Credential.name)
