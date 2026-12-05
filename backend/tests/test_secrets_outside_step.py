@@ -42,13 +42,19 @@ class TestSecretsOutsideStep:
             # Need to register and login first
             register_resp = await client.post(
                 "/auth/register",
-                json={"email": "test_secrets@example.com", "password": "SecurePassword123"},
+                json={
+                    "email": "test_secrets@example.com",
+                    "password": "SecurePassword123",
+                },
             )
             assert register_resp.status_code == 201
 
             login_resp = await client.post(
                 "/auth/login",
-                json={"email": "test_secrets@example.com", "password": "SecurePassword123"},
+                json={
+                    "email": "test_secrets@example.com",
+                    "password": "SecurePassword123",
+                },
             )
             assert login_resp.status_code == 200
             access_token = login_resp.json()["access_token"]
