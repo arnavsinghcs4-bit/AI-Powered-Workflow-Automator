@@ -50,7 +50,7 @@ class TestEmailSendExecute:
         db_session.add(user)
         await db_session.commit()
 
-        cred = await create_credential(
+        await create_credential(
             db_session,
             CredentialCreate(
                 name="smtp_cred",
@@ -82,7 +82,17 @@ class TestEmailSendExecute:
                     "body": "Test body content",
                     "credential": "smtp_cred",
                 },
-                credential_resolver=AsyncMock(return_value=cred),
+                credential_resolver=AsyncMock(
+                    return_value={
+                        "kind": "smtp",
+                        "host": "smtp.example.com",
+                        "port": 587,
+                        "username": "user@example.com",
+                        "password": "smtp-password",
+                        "sender_email": "noreply@example.com",
+                        "tls_mode": "starttls",
+                    }
+                ),
             )
 
             ctx = StepContext(
@@ -119,15 +129,9 @@ class TestEmailSendExecute:
                     "body": "body",
                     "credential": "smtp_cred",
                 },
-                credential_resolver=lambda name: {
-                    "kind": "smtp",
-                    "host": "nonexistent.example.com",
-                    "port": 587,
-                    "username": "user",
-                    "password": "pass",
-                    "sender_email": "noreply@example.com",
-                    "tls_mode": "starttls",
-                },
+                credential_resolver=AsyncMock(
+                    side_effect=Exception("Connection refused")
+                ),
             )
 
             ctx = StepContext(

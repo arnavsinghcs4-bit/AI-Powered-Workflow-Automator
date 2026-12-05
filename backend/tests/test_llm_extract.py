@@ -45,7 +45,7 @@ class TestLLMExtractRetry:
         await db_session.commit()
 
         # Create credential with low token budget
-        cred = await create_credential(
+        await create_credential(
             db_session,
             CredentialCreate(
                 name="budget_cred",
@@ -63,7 +63,13 @@ class TestLLMExtractRetry:
                 "token_budget": 10,  # Very low budget
                 "max_tokens": 100,
             },
-            credential_resolver=AsyncMock(return_value=cred),
+            credential_resolver=AsyncMock(
+                return_value={
+                    "kind": "api_key",
+                    "api_key": "sk-test-12345",
+                    "model": "claude-3-haiku-20240307",
+                }
+            ),
             user_id=user.id,
             step_run_id=1,
         )
@@ -89,15 +95,53 @@ class TestLLMExtractPerRunBudget:
         """Token usage is tracked per run_id in llm_calls table."""
         from app.credentials.service import record_llm_call, get_llm_token_usage
         from app.models import User
+        from app.pipelines.models import Pipeline, PipelineVersion, Run, StepRun
 
         user = User(email="budget-run@example.com", password_hash="$2b$12$test")
         db_session.add(user)
         await db_session.commit()
 
+        # Create pipeline
+        pipeline = Pipeline(user_id=user.id, name="budget-pipeline", description="test")
+        db_session.add(pipeline)
+        await db_session.commit()
+        await db_session.refresh(pipeline)
+
+        # Create version
+        version = PipelineVersion(
+            pipeline_id=pipeline.id, version_number=1, definition={}
+        )
+        db_session.add(version)
+        await db_session.commit()
+        await db_session.refresh(version)
+
+        # Create run
+        run = Run(
+            user_id=user.id,
+            pipeline_id=pipeline.id,
+            version_id=version.id,
+            status="running",
+        )
+        db_session.add(run)
+        await db_session.commit()
+        await db_session.refresh(run)
+
+        # Create step_run
+        step_run = StepRun(
+            run_id=run.id,
+            node_id="step1",
+            step_type="llm_extract",
+            status="succeeded",
+            attempt=1,
+        )
+        db_session.add(step_run)
+        await db_session.commit()
+        await db_session.refresh(step_run)
+
         # Record multiple LLM calls for same run_id
         await record_llm_call(
             db_session,
-            step_run_id=1,
+            step_run_id=step_run.id,
             user_id=user.id,
             provider="anthropic",
             model="claude-3-haiku-20240307",
@@ -108,7 +152,7 @@ class TestLLMExtractPerRunBudget:
         )
         await record_llm_call(
             db_session,
-            step_run_id=1,
+            step_run_id=step_run.id,
             user_id=user.id,
             provider="anthropic",
             model="claude-3-haiku-20240307",
@@ -137,7 +181,7 @@ class TestLLMExtractExecute:
         db_session.add(user)
         await db_session.commit()
 
-        cred = await create_credential(
+        await create_credential(
             db_session,
             CredentialCreate(
                 name="extract_cred",
@@ -159,7 +203,13 @@ class TestLLMExtractExecute:
                 },
                 "credential": "extract_cred",
             },
-            credential_resolver=AsyncMock(return_value=cred),
+            credential_resolver=AsyncMock(
+                return_value={
+                    "kind": "api_key",
+                    "api_key": "sk-test-12345",
+                    "model": "claude-3-haiku-20240307",
+                }
+            ),
             user_id=user.id,
             step_run_id=1,
         )
