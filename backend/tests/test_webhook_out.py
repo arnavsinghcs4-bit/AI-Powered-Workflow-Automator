@@ -146,9 +146,8 @@ class TestWebhookOutExecute:
             ctx = StepContext(
                 variables={},
                 run_id=1,
-                step_id="step1",
-                pipeline_id=1,
-                user_id=user.id,
+                step_run_id=1,
+                attempt=1,
             )
 
             result = await step.execute(ctx)

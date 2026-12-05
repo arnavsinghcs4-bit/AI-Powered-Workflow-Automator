@@ -71,9 +71,8 @@ class TestLLMExtractRetry:
         ctx = StepContext(
             variables={},
             run_id=1,
-            step_id="step1",
-            pipeline_id=1,
-            user_id=user.id,
+            step_run_id=1,
+            attempt=1,
         )
 
         # With budget=10 and estimated input tokens, should exceed budget
@@ -97,6 +96,7 @@ class TestLLMExtractPerRunBudget:
 
         # Record multiple LLM calls for same run_id
         await record_llm_call(
+            db_session,
             step_run_id=1,
             user_id=user.id,
             provider="anthropic",
@@ -107,6 +107,7 @@ class TestLLMExtractPerRunBudget:
             status="succeeded",
         )
         await record_llm_call(
+            db_session,
             step_run_id=1,
             user_id=user.id,
             provider="anthropic",
@@ -166,9 +167,8 @@ class TestLLMExtractExecute:
         ctx = StepContext(
             variables={},
             run_id=1,
-            step_id="step1",
-            pipeline_id=1,
-            user_id=user.id,
+            step_run_id=1,
+            attempt=1,
         )
 
         with patch("app.steps.llm_extract.AnthropicProvider") as MockProvider:

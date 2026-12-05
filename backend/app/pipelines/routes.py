@@ -41,6 +41,16 @@ limiter = Limiter(
 )
 
 
+# ── Step definition registry ────────────────────────────────────────────
+# Must come BEFORE /{pipeline_id} route to avoid path shadowing (422)
+
+
+@router.get("/step-types", response_model=list[str])
+async def list_step_types():
+    """Return the set of registered step types."""
+    return step_types()
+
+
 # ── Pipeline CRUD ────────────────────────────────────────────────────────
 
 
@@ -81,7 +91,7 @@ async def retrieve(
     return result
 
 
-# ── Run a pipeline ──────────────────────────────────────────────────────
+# ── Run a pipeline ────────────────────────────────────────────────────__
 
 
 @router.post(
@@ -143,12 +153,3 @@ async def create_version(
 ):
     """Create a new immutable pipeline version."""
     return await service.create_version(db, pipeline_id, payload, current_user.id)
-
-
-# ── Step definition registry ────────────────────────────────────────────
-
-
-@router.get("/step-types", response_model=list[str])
-async def list_step_types():
-    """Return the set of registered step types."""
-    return step_types()
