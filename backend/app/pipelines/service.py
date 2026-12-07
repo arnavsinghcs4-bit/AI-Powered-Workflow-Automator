@@ -116,7 +116,12 @@ async def list_versions(
     """Return versions for this pipeline (user-scoped)."""
     result = await db.execute(
         select(PipelineVersion)
-        .where(PipelineVersion.pipeline_id == pipeline_id)
+        .where(
+            PipelineVersion.pipeline_id == pipeline_id,
+            PipelineVersion.pipeline_id.in_(
+                select(Pipeline.id).where(Pipeline.user_id == user_id)
+            ),
+        )
         .order_by(PipelineVersion.version_number.desc())
     )
     rows = result.scalars().all()

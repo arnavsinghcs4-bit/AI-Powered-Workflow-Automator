@@ -12,6 +12,7 @@ execution. Validation here is pure and unit-testable.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.steps.base import Step
@@ -32,6 +33,36 @@ STEP_TYPES = {
 
 class StepValidationError(Exception):
     """Raised when a step config is invalid."""
+
+
+_SECRETS_PATTERN = re.compile(r"\{\{secrets\.\w+\}\}")
+
+
+def _has_secrets_outside_credential(config: Any) -> bool:
+    """Return True if config contains {{secrets.xxx}} outside a credential field.
+
+    The only place {{secrets.xxx}} is allowed is as the value of a
+    ``credential`` key in a node config.  Every other occurrence must be
+    rejected at definition‑save time.
+    """
+
+    def _walk(obj: Any) -> bool:
+        if isinstance(obj, str):
+            if _SECRETS_PATTERN.search(obj):
+                return True
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if k == "credential":
+                    continue
+                if _walk(v):
+                    return True
+        if isinstance(obj, list):
+            for item in obj:
+                if _walk(item):
+                    return True
+        return False
+
+    return _walk(config)
 
 
 def validate_definition(definition: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -61,6 +92,15 @@ def validate_definition(definition: list[dict[str, Any]]) -> list[dict[str, Any]
         config = node.get("config")
         if not isinstance(config, dict):
             raise StepValidationError(f"node {node_id!r}: config must be an object")
+        # ── secrets.xxx validation ──────────────────────────────────────
+        # {{secrets.xxx}} is only allowed as the value of node config's
+        # ``credential`` key.  Any other occurrence must be rejected.
+        if _has_secrets_outside_credential(config):
+            raise StepValidationError(
+                f"node {node_id!r}: {{secrets.xxx}} is only allowed inside a step's "
+                "``credential`` field, not in config"
+            )
+        # ─────────────────────────────────────────────────────────────────
         try:
             STEP_TYPES[node_type].validate_config(config)
         except ValueError as e:

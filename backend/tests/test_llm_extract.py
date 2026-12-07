@@ -38,11 +38,46 @@ class TestLLMExtractRetry:
         """Step fails when token budget is exceeded."""
         from app.credentials.service import create_credential
         from app.credentials.models import CredentialKind
+        from app.pipelines.models import Pipeline, PipelineVersion, Run, StepRun
 
         # Create user
         user = User(email="budget-test@example.com", password_hash="$2b$12$test")
         db_session.add(user)
         await db_session.commit()
+
+        # Create pipeline/version/run/step_run hierarchy
+        pipeline = Pipeline(user_id=user.id, name="budget-pipeline", description="test")
+        db_session.add(pipeline)
+        await db_session.commit()
+        await db_session.refresh(pipeline)
+
+        version = PipelineVersion(
+            pipeline_id=pipeline.id, version_number=1, definition={}
+        )
+        db_session.add(version)
+        await db_session.commit()
+        await db_session.refresh(version)
+
+        run = Run(
+            user_id=user.id,
+            pipeline_id=pipeline.id,
+            version_id=version.id,
+            status="running",
+        )
+        db_session.add(run)
+        await db_session.commit()
+        await db_session.refresh(run)
+
+        step_run = StepRun(
+            run_id=run.id,
+            node_id="step1",
+            step_type="llm_extract",
+            status="pending",
+            attempt=1,
+        )
+        db_session.add(step_run)
+        await db_session.commit()
+        await db_session.refresh(step_run)
 
         # Create credential with low token budget
         await create_credential(
@@ -60,8 +95,7 @@ class TestLLMExtractRetry:
                 "prompt": "Extract all information from this text.",
                 "json_schema": {"type": "object"},
                 "credential": "budget_cred",
-                "token_budget": 10,  # Very low budget
-                "max_tokens": 100,
+                "max_run_tokens": 10,  # Very low budget - use approved key name
             },
             credential_resolver=AsyncMock(
                 return_value={
@@ -71,20 +105,37 @@ class TestLLMExtractRetry:
                 }
             ),
             user_id=user.id,
-            step_run_id=1,
+            step_run_id=step_run.id,
         )
 
         ctx = StepContext(
             variables={},
             run_id=1,
-            step_run_id=1,
+            step_run_id=step_run.id,
             attempt=1,
         )
 
         # With budget=10 and estimated input tokens, should exceed budget
-        result = await step.execute(ctx)
-        assert result.outcome == StepOutcome.FAILED
-        assert "budget" in result.error.lower()
+        # The budget check must run BEFORE any provider call
+        with patch("app.steps.llm_extract.AnthropicProvider") as MockProvider:
+            mock_provider = AsyncMock()
+            mock_provider.complete = AsyncMock(
+                return_value=MagicMock(
+                    output={"name": "Test Value"},
+                    input_tokens=50,
+                    output_tokens=25,
+                )
+            )
+            mock_provider.close = AsyncMock()
+            MockProvider.return_value = mock_provider
+
+            result = await step.execute(ctx)
+            # Should fail with budget error BEFORE provider is called
+            assert result.outcome == StepOutcome.FAILED
+            assert (
+                "budget" in result.error.lower()
+                or "token budget" in result.error.lower()
+            )
 
 
 class TestLLMExtractPerRunBudget:
@@ -202,6 +253,7 @@ class TestLLMExtractExecute:
                     "properties": {"name": {"type": "string"}},
                 },
                 "credential": "extract_cred",
+                "max_run_tokens": 1000,
             },
             credential_resolver=AsyncMock(
                 return_value={
