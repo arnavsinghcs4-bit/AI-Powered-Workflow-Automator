@@ -65,6 +65,25 @@ def _has_secrets_outside_credential(config: Any) -> bool:
     return _walk(config)
 
 
+def validate_no_secrets_outside_credential(
+    definition: dict[str, Any] | list[dict[str, Any]],
+) -> None:
+    """Reject ``{{secrets.xxx}}`` anywhere outside a step's ``credential`` field."""
+    nodes = definition.get("nodes", []) if isinstance(definition, dict) else definition
+    if not isinstance(nodes, list):
+        return
+    for node in nodes:
+        if not isinstance(node, dict):
+            continue
+        node_id = node.get("id", "<unknown>")
+        config = node.get("config")
+        if isinstance(config, dict) and _has_secrets_outside_credential(config):
+            raise StepValidationError(
+                f"node {node_id!r}: {{secrets.xxx}} is only allowed inside a step's "
+                "``credential`` field, not in config"
+            )
+
+
 def validate_definition(definition: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Validate a pipeline definition; return it unchanged on success."""
     if not isinstance(definition, list):

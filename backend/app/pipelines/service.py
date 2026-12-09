@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.steps.registry import (
     build_steps,
     validate_definition,
+    validate_no_secrets_outside_credential,
     StepValidationError,
 )
 from app.pipelines.models import Pipeline, PipelineVersion, Run, StepRun
@@ -42,6 +43,14 @@ async def create_pipeline(
     user_id: int,
 ) -> PipelineInDB:
     """Create a new pipeline owned by *user_id*."""
+    if payload.definition is not None:
+        try:
+            validate_no_secrets_outside_credential(payload.definition)
+        except StepValidationError as e:
+            raise HTTPException(
+                status_code=422,
+                detail=str(e),
+            )
     pipeline = Pipeline(
         user_id=user_id,
         name=payload.name,
@@ -114,14 +123,15 @@ async def list_versions(
     user_id: int,
 ) -> list[PipelineVersionInDB]:
     """Return versions for this pipeline (user-scoped)."""
+    pipeline_result = await get_pipeline(db, pipeline_id, user_id)
+    if pipeline_result is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Pipeline not found",
+        )
     result = await db.execute(
         select(PipelineVersion)
-        .where(
-            PipelineVersion.pipeline_id == pipeline_id,
-            PipelineVersion.pipeline_id.in_(
-                select(Pipeline.id).where(Pipeline.user_id == user_id)
-            ),
-        )
+        .where(PipelineVersion.pipeline_id == pipeline_id)
         .order_by(PipelineVersion.version_number.desc())
     )
     rows = result.scalars().all()
@@ -152,13 +162,13 @@ async def create_version(
             detail="Pipeline not found",
         )
 
-    # Validate the definition before saving
+    # Reject {{secrets.xxx}} outside step credential fields at save time
     try:
-        validate_definition(payload.definition.get("nodes", []))
+        validate_no_secrets_outside_credential(payload.definition)
     except StepValidationError as e:
         raise HTTPException(
-            status_code=400,
-            detail=f"Invalid pipeline definition: {e}",
+            status_code=422,
+            detail=str(e),
         )
 
     # Use user-provided version_number (validated by schema)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from typing import Any, Optional
 
@@ -55,6 +56,14 @@ class LLMExtractStep(Step):
         if not isinstance(max_tokens, int) or max_tokens <= 0:
             raise ValueError("config.max_tokens must be a positive integer")
         self.max_tokens = int(max_tokens)
+
+        # Optional max_run_tokens (per-step run token budget)
+        max_run_tokens = config.get("max_run_tokens")
+        if max_run_tokens is not None and (
+            not isinstance(max_run_tokens, int) or max_run_tokens <= 0
+        ):
+            raise ValueError("config.max_run_tokens must be a positive integer")
+        self.max_run_tokens = max_run_tokens
 
         # Credential reference (required, must be api_key kind for Anthropic)
         credential_name = config.get("credential")
@@ -154,27 +163,38 @@ class LLMExtractStep(Step):
         # Use model from credential if not overridden
         final_model = model or cred_payload.get("model") or "claude-3-haiku-20240307"
 
-        # Resolve max_run_tokens: per-step config > env limit
-        max_run_tokens = self.max_tokens  # fallback to max_tokens config
-        from app.config import config
+        # Resolve effective token budget: config max_run_tokens > injected token_budget, capped by env limit
+        effective_budget = (
+            self.max_run_tokens
+            if self.max_run_tokens is not None
+            else self.token_budget
+        )
+        if effective_budget is not None:
+            from app.config import config
 
-        env_limit = getattr(config, "MAX_TOKENS_BUDGET", None)
-        if env_limit is not None:
-            max_run_tokens = min(max_run_tokens, env_limit)
+            env_limit = getattr(config, "MAX_TOKENS_BUDGET", None)
+            if env_limit is not None:
+                effective_budget = min(effective_budget, env_limit)
 
-        provider = AnthropicProvider(api_key=api_key)
+            used = 0
+            if self.user_id is not None:
+                try:
+                    from app.credentials.service import get_llm_token_usage
+                    from app.database import async_session_maker
 
-        # Check token budget BEFORE any provider call
-        if self.token_budget is not None and self.user_id is not None:
-            from app.credentials.service import get_llm_token_usage
+                    async with async_session_maker() as db:
+                        used = await get_llm_token_usage(db, self.user_id)
+                except Exception:
+                    used = 0
 
-            used = await get_llm_token_usage(self.user_id, self.step_run_id)
-            estimated_input = len(prompt) // 4  # rough estimate
-            if used + estimated_input > max_run_tokens:
+            estimated_input = (len(prompt) + len(json.dumps(self.json_schema))) // 4
+            if used + estimated_input > effective_budget:
                 return StepResult(
                     outcome=StepOutcome.FAILED,
-                    error=f"Token budget exceeded: used {used}, max {max_run_tokens}",
+                    error=f"Token budget exceeded: used {used}, max {effective_budget}",
                 )
+
+        provider = AnthropicProvider(api_key=api_key)
 
         # Execute LLM call with token budget tracking
         start_time = time.monotonic()

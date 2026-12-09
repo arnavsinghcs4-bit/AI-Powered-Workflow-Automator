@@ -13,7 +13,7 @@ class PipelineBase(BaseModel):
 
 
 class PipelineCreate(PipelineBase):
-    pass
+    definition: dict[str, Any] | None = None
 
 
 class PipelineUpdate(BaseModel):
