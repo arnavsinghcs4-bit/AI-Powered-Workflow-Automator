@@ -49,6 +49,9 @@ class Config(BaseSettings):
     # Environment
     ENV: str = "dev"
 
+    # Token budget
+    MAX_TOKENS_BUDGET: int = 100000  # ceiling: max tokens per run across all steps
+
     def __init__(self, **data):
         super().__init__(**data)
 

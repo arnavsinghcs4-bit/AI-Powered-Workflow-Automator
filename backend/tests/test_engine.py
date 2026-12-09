@@ -1,8 +1,10 @@
 """Worker execution engine integration tests - Phase 3 Celery tasks."""
 
 from datetime import datetime, timezone, timedelta
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
+import asyncio
 
+import httpx
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -128,28 +130,39 @@ class TestSubmitRunTask:
         step_run = pending_run["step_run"]
         version = pending_run["version"]
 
-        mock_factory, call_count = self._make_mock_client(
-            [{"status": 200, "body": '{"result": "ok"}'}]
-        )
-
-        with patch("app.steps.registry.step_types") as mock_step_types:
-            from app.steps.http_request import HttpRequestStep
-
-            mock_step_types.return_value = {"http_request": HttpRequestStep}
-
-            submit_run(
-                run_id=run.id,
-                steps_data={
-                    "step1": {
-                        "type": "http_request",
-                        "config": {
-                            "method": "GET",
-                            "url": "http://api.example.com/data",
-                        },
-                    }
-                },
-                definition=version.definition,
+        with patch("app.steps.http_request.build_client") as mock_build_client:
+            mock_client = AsyncMock()
+            mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+            mock_client.__aexit__ = AsyncMock(return_value=False)
+            mock_client.request = AsyncMock(
+                return_value=MagicMock(
+                    status_code=200,
+                    headers={"content-type": "application/json"},
+                    text='{"ok": true}',
+                )
             )
+            mock_build_client.return_value = mock_client
+
+            with patch("app.steps.registry.step_types") as mock_step_types:
+                from app.steps.http_request import HttpRequestStep
+
+                mock_step_types.return_value = {"http_request": HttpRequestStep}
+
+                # Use asyncio.to_thread to run the sync Celery task in a worker thread
+                result = await asyncio.to_thread(
+                    submit_run,
+                    run_id=run.id,
+                    steps_data={
+                        "step1": {
+                            "type": "http_request",
+                            "config": {
+                                "method": "GET",
+                                "url": "http://api.example.com/data",
+                            },
+                        }
+                    },
+                    definition=version.definition,
+                )
 
         # Verify run is succeeded
         result = await db_session.execute(select(Run).where(Run.id == run.id))
@@ -165,7 +178,7 @@ class TestSubmitRunTask:
         assert sr.status == "succeeded"
         assert sr.output is not None
         assert sr.output["status"] == 200
-        assert sr.output["body"] == '{"result": "ok"}'
+        assert sr.output["body"] == '{"ok": true}'
 
     async def test_submit_run_step_failure(
         self, db_session: AsyncSession, pending_run: dict
@@ -175,29 +188,40 @@ class TestSubmitRunTask:
         step_run = pending_run["step_run"]
         version = pending_run["version"]
 
-        mock_factory, call_count = self._make_mock_client(
-            [{"status": 500, "body": "Internal Server Error"}]
-        )
-
-        with patch("app.steps.registry.step_types") as mock_step_types:
-            from app.steps.http_request import HttpRequestStep
-
-            mock_step_types.return_value = {"http_request": HttpRequestStep}
-
-            submit_run(
-                run_id=run.id,
-                steps_data={
-                    "step1": {
-                        "type": "http_request",
-                        "config": {
-                            "method": "GET",
-                            "url": "http://api.example.com/data",
-                            "retries": 0,
-                        },
-                    }
-                },
-                definition=version.definition,
+        with patch("app.steps.http_request.build_client") as mock_build_client:
+            mock_client = AsyncMock()
+            mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+            mock_client.__aexit__ = AsyncMock(return_value=False)
+            mock_client.request = AsyncMock(
+                return_value=MagicMock(
+                    status_code=500,
+                    headers={"content-type": "application/json"},
+                    text="Internal Server Error",
+                )
             )
+            mock_build_client.return_value = mock_client
+
+            with patch("app.steps.registry.step_types") as mock_step_types:
+                from app.steps.http_request import HttpRequestStep
+
+                mock_step_types.return_value = {"http_request": HttpRequestStep}
+
+                # Use asyncio.to_thread to run the sync Celery task in a worker thread
+                await asyncio.to_thread(
+                    submit_run,
+                    run_id=run.id,
+                    steps_data={
+                        "step1": {
+                            "type": "http_request",
+                            "config": {
+                                "method": "GET",
+                                "url": "http://api.example.com/data",
+                                "retries": 0,
+                            },
+                        }
+                    },
+                    definition=version.definition,
+                )
 
         result = await db_session.execute(select(Run).where(Run.id == run.id))
         run_row = result.scalar_one()
@@ -218,34 +242,51 @@ class TestSubmitRunTask:
         step_run = pending_run["step_run"]
         version = pending_run["version"]
 
-        mock_factory, call_count = self._make_mock_client(
-            [
-                {"status": 500, "body": "Server Error"},
-                {"status": 200, "body": '{"ok": true}'},
-            ]
-        )
+        with patch("app.steps.http_request.build_client") as mock_build_client:
+            mock_client = AsyncMock()
+            mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+            mock_client.__aexit__ = AsyncMock(return_value=False)
 
-        with patch("app.steps.registry.step_types") as mock_step_types:
-            from app.steps.http_request import HttpRequestStep
-
-            mock_step_types.return_value = {"http_request": HttpRequestStep}
-
-            submit_run(
-                run_id=run.id,
-                steps_data={
-                    "step1": {
-                        "type": "http_request",
-                        "config": {
-                            "method": "GET",
-                            "url": "http://api.example.com/data",
-                            "retries": 1,
-                        },
-                    }
-                },
-                definition=version.definition,
+            # First call returns 500, second returns 200
+            mock_client.request = AsyncMock(
+                side_effect=[
+                    MagicMock(
+                        status_code=500,
+                        headers={"content-type": "application/json"},
+                        text="Server Error",
+                    ),
+                    MagicMock(
+                        status_code=200,
+                        headers={"content-type": "application/json"},
+                        text='{"ok": true}',
+                    ),
+                ]
             )
+            mock_build_client.return_value = mock_client
 
-        assert call_count["count"] == 2  # Initial + 1 retry
+            with patch("app.steps.registry.step_types") as mock_step_types:
+                from app.steps.http_request import HttpRequestStep
+
+                mock_step_types.return_value = {"http_request": HttpRequestStep}
+
+                # Use asyncio.to_thread to run the sync Celery task in a worker thread
+                await asyncio.to_thread(
+                    submit_run,
+                    run_id=run.id,
+                    steps_data={
+                        "step1": {
+                            "type": "http_request",
+                            "config": {
+                                "method": "GET",
+                                "url": "http://api.example.com/data",
+                                "retries": 1,
+                            },
+                        }
+                    },
+                    definition=version.definition,
+                )
+
+            assert mock_client.request.call_count == 2  # Initial + 1 retry
 
         result = await db_session.execute(select(Run).where(Run.id == run.id))
         run_row = result.scalar_one()
@@ -265,35 +306,56 @@ class TestSubmitRunTask:
         step_run = pending_run["step_run"]
         version = pending_run["version"]
 
-        mock_factory, call_count = self._make_mock_client(
-            [
-                {"status": 500, "body": "Server Error"},
-                {"status": 500, "body": "Server Error"},
-                {"status": 500, "body": "Server Error"},
-            ]
-        )
+        with patch("app.steps.http_request.build_client") as mock_build_client:
+            mock_client = AsyncMock()
+            mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+            mock_client.__aexit__ = AsyncMock(return_value=False)
 
-        with patch("app.steps.registry.step_types") as mock_step_types:
-            from app.steps.http_request import HttpRequestStep
-
-            mock_step_types.return_value = {"http_request": HttpRequestStep}
-
-            submit_run(
-                run_id=run.id,
-                steps_data={
-                    "step1": {
-                        "type": "http_request",
-                        "config": {
-                            "method": "GET",
-                            "url": "http://api.example.com/data",
-                            "retries": 2,
-                        },
-                    }
-                },
-                definition=version.definition,
+            # Three 500 responses
+            mock_client.request = AsyncMock(
+                side_effect=[
+                    MagicMock(
+                        status_code=500,
+                        headers={"content-type": "application/json"},
+                        text="Server Error",
+                    ),
+                    MagicMock(
+                        status_code=500,
+                        headers={"content-type": "application/json"},
+                        text="Server Error",
+                    ),
+                    MagicMock(
+                        status_code=500,
+                        headers={"content-type": "application/json"},
+                        text="Server Error",
+                    ),
+                ]
             )
+            mock_build_client.return_value = mock_client
 
-        assert call_count["count"] == 3  # Initial + 2 retries
+            with patch("app.steps.registry.step_types") as mock_step_types:
+                from app.steps.http_request import HttpRequestStep
+
+                mock_step_types.return_value = {"http_request": HttpRequestStep}
+
+                # Use asyncio.to_thread to run the sync Celery task in a worker thread
+                await asyncio.to_thread(
+                    submit_run,
+                    run_id=run.id,
+                    steps_data={
+                        "step1": {
+                            "type": "http_request",
+                            "config": {
+                                "method": "GET",
+                                "url": "http://api.example.com/data",
+                                "retries": 2,
+                            },
+                        }
+                    },
+                    definition=version.definition,
+                )
+
+        assert mock_client.request.call_count == 3  # Initial + 2 retries
 
         result = await db_session.execute(select(Run).where(Run.id == run.id))
         run_row = result.scalar_one()
@@ -313,40 +375,37 @@ class TestSubmitRunTask:
         step_run = pending_run["step_run"]
         version = pending_run["version"]
 
-        import httpx
+        with patch("app.steps.http_request.build_client") as mock_build_client:
+            mock_client = AsyncMock()
+            mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+            mock_client.__aexit__ = AsyncMock(return_value=False)
 
-        async def mock_client_factory():
-            class MockClient:
-                async def __aenter__(self):
-                    return self
-
-                async def __aexit__(self, *args):
-                    return False
-
-                async def request(self, method, url, headers=None, json=None):
-                    raise httpx.TimeoutException("Request timed out")
-
-            return MockClient()
-
-        with patch("app.steps.registry.step_types") as mock_step_types:
-            from app.steps.http_request import HttpRequestStep
-
-            mock_step_types.return_value = {"http_request": HttpRequestStep}
-
-            submit_run(
-                run_id=run.id,
-                steps_data={
-                    "step1": {
-                        "type": "http_request",
-                        "config": {
-                            "method": "GET",
-                            "url": "http://api.example.com/data",
-                            "retries": 0,
-                        },
-                    }
-                },
-                definition=version.definition,
+            mock_client.request = AsyncMock(
+                side_effect=httpx.TimeoutException("Request timed out")
             )
+            mock_build_client.return_value = mock_client
+
+            with patch("app.steps.registry.step_types") as mock_step_types:
+                from app.steps.http_request import HttpRequestStep
+
+                mock_step_types.return_value = {"http_request": HttpRequestStep}
+
+                # Use asyncio.to_thread to run the sync Celery task in a worker thread
+                await asyncio.to_thread(
+                    submit_run,
+                    run_id=run.id,
+                    steps_data={
+                        "step1": {
+                            "type": "http_request",
+                            "config": {
+                                "method": "GET",
+                                "url": "http://api.example.com/data",
+                                "retries": 0,
+                            },
+                        }
+                    },
+                    definition=version.definition,
+                )
 
         result = await db_session.execute(select(Run).where(Run.id == run.id))
         run_row = result.scalar_one()
@@ -366,44 +425,55 @@ class TestSubmitRunTask:
         run = pending_run["run"]
         version = pending_run["version"]
 
-        mock_factory, call_count = self._make_mock_client(
-            [{"status": 200, "body": '{"ok": true}'}]
-        )
-
-        with patch("app.steps.registry.step_types") as mock_step_types:
-            from app.steps.http_request import HttpRequestStep
-
-            mock_step_types.return_value = {"http_request": HttpRequestStep}
-
-            # First delivery
-            submit_run(
-                run_id=run.id,
-                steps_data={
-                    "step1": {
-                        "type": "http_request",
-                        "config": {
-                            "method": "GET",
-                            "url": "http://api.example.com/data",
-                        },
-                    }
-                },
-                definition=version.definition,
+        with patch("app.steps.http_request.build_client") as mock_build_client:
+            mock_client = AsyncMock()
+            mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+            mock_client.__aexit__ = AsyncMock(return_value=False)
+            mock_client.request = AsyncMock(
+                return_value=MagicMock(
+                    status_code=200,
+                    headers={"content-type": "application/json"},
+                    text='{"ok": true}',
+                )
             )
+            mock_build_client.return_value = mock_client
 
-            # Second delivery (should be no-op because run is no longer pending)
-            submit_run(
-                run_id=run.id,
-                steps_data={
-                    "step1": {
-                        "type": "http_request",
-                        "config": {
-                            "method": "GET",
-                            "url": "http://api.example.com/data",
-                        },
-                    }
-                },
-                definition=version.definition,
-            )
+            with patch("app.steps.registry.step_types") as mock_step_types:
+                from app.steps.http_request import HttpRequestStep
+
+                mock_step_types.return_value = {"http_request": HttpRequestStep}
+
+                # First delivery
+                await asyncio.to_thread(
+                    submit_run,
+                    run_id=run.id,
+                    steps_data={
+                        "step1": {
+                            "type": "http_request",
+                            "config": {
+                                "method": "GET",
+                                "url": "http://api.example.com/data",
+                            },
+                        }
+                    },
+                    definition=version.definition,
+                )
+
+                # Second delivery (should be no-op because run is no longer pending)
+                await asyncio.to_thread(
+                    submit_run,
+                    run_id=run.id,
+                    steps_data={
+                        "step1": {
+                            "type": "http_request",
+                            "config": {
+                                "method": "GET",
+                                "url": "http://api.example.com/data",
+                            },
+                        }
+                    },
+                    definition=version.definition,
+                )
 
         result = await db_session.execute(select(Run).where(Run.id == run.id))
         run_row = result.scalar_one()
@@ -422,28 +492,40 @@ class TestSubmitRunTask:
         run.claimed_at = datetime.now(timezone.utc) - timedelta(minutes=10)
         await db_session.commit()
 
-        mock_factory, call_count = self._make_mock_client(
-            [{"status": 200, "body": '{"recovered": true}'}]
-        )
+        with patch("app.steps.http_request.build_client") as mock_build_client:
+            mock_client = AsyncMock()
+            mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+            mock_client.__aexit__ = AsyncMock(return_value=False)
 
-        with patch("app.steps.registry.step_types") as mock_step_types:
-            from app.steps.http_request import HttpRequestStep
-
-            mock_step_types.return_value = {"http_request": HttpRequestStep}
-
-            submit_run(
-                run_id=run.id,
-                steps_data={
-                    "step1": {
-                        "type": "http_request",
-                        "config": {
-                            "method": "GET",
-                            "url": "http://api.example.com/data",
-                        },
-                    }
-                },
-                definition=version.definition,
+            mock_client.request = AsyncMock(
+                return_value=MagicMock(
+                    status_code=200,
+                    headers={"content-type": "application/json"},
+                    text='{"recovered": true}',
+                )
             )
+            mock_build_client.return_value = mock_client
+
+            with patch("app.steps.registry.step_types") as mock_step_types:
+                from app.steps.http_request import HttpRequestStep
+
+                mock_step_types.return_value = {"http_request": HttpRequestStep}
+
+                # Use asyncio.to_thread to run the sync Celery task in a worker thread
+                await asyncio.to_thread(
+                    submit_run,
+                    run_id=run.id,
+                    steps_data={
+                        "step1": {
+                            "type": "http_request",
+                            "config": {
+                                "method": "GET",
+                                "url": "http://api.example.com/data",
+                            },
+                        }
+                    },
+                    definition=version.definition,
+                )
 
         # Run should have been re-claimed and executed
         result = await db_session.execute(select(Run).where(Run.id == run.id))

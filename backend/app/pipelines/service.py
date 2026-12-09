@@ -152,6 +152,15 @@ async def create_version(
             detail="Pipeline not found",
         )
 
+    # Validate the definition before saving
+    try:
+        validate_definition(payload.definition.get("nodes", []))
+    except StepValidationError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid pipeline definition: {e}",
+        )
+
     # Use user-provided version_number (validated by schema)
     version_number = payload.version_number
 

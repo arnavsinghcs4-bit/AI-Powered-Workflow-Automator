@@ -275,17 +275,10 @@ def submit_run(
         if hasattr(step, "token_budget"):
             step.token_budget = DEFAULT_TOKEN_BUDGET
 
-        # Execute step - handle both running and non-running event loop cases
+        # Execute step with a timeout (per-step wall-clock limit)
+        # Use asyncio.run() which creates a fresh loop per step; no running-loop fallback.
         try:
-            result = asyncio.run(step.execute(ctx))
-        except RuntimeError as e:
-            if "cannot be called from a running event loop" in str(e):
-                # pytest-asyncio is running; fall back to running the coroutine
-                # in the existing loop via ensure_future + shutdown hook
-                loop = asyncio.get_event_loop()
-                result = loop.run_until_complete(step.execute(ctx))
-            else:
-                raise
+            result = asyncio.run(asyncio.wait_for(step.execute(ctx), timeout=300))
         except Exception as e:
             _mark_step(sr["id"], "failed", error=f"{type(e).__name__}: {e}")
             failed = True

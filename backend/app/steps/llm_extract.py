@@ -154,7 +154,27 @@ class LLMExtractStep(Step):
         # Use model from credential if not overridden
         final_model = model or cred_payload.get("model") or "claude-3-haiku-20240307"
 
+        # Resolve max_run_tokens: per-step config > env limit
+        max_run_tokens = self.max_tokens  # fallback to max_tokens config
+        from app.config import config
+
+        env_limit = getattr(config, "MAX_TOKENS_BUDGET", None)
+        if env_limit is not None:
+            max_run_tokens = min(max_run_tokens, env_limit)
+
         provider = AnthropicProvider(api_key=api_key)
+
+        # Check token budget BEFORE any provider call
+        if self.token_budget is not None and self.user_id is not None:
+            from app.credentials.service import get_llm_token_usage
+
+            used = await get_llm_token_usage(self.user_id, self.step_run_id)
+            estimated_input = len(prompt) // 4  # rough estimate
+            if used + estimated_input > max_run_tokens:
+                return StepResult(
+                    outcome=StepOutcome.FAILED,
+                    error=f"Token budget exceeded: used {used}, max {max_run_tokens}",
+                )
 
         # Execute LLM call with token budget tracking
         start_time = time.monotonic()
@@ -165,18 +185,6 @@ class LLMExtractStep(Step):
         output = None
 
         try:
-            # Check token budget if available
-            if self.token_budget is not None and self.user_id is not None:
-                from app.credentials.service import get_llm_token_usage
-
-                used = await get_llm_token_usage(self.user_id)
-                estimated_input = len(prompt) // 4  # rough estimate
-                if used + estimated_input + self.max_tokens > self.token_budget:
-                    return StepResult(
-                        outcome=StepOutcome.FAILED,
-                        error=f"Token budget exceeded: used {used}, budget {self.token_budget}",
-                    )
-
             result = await provider.complete(
                 model=final_model,
                 prompt=prompt,

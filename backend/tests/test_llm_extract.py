@@ -4,8 +4,11 @@ from unittest.mock import AsyncMock, patch, MagicMock
 
 from app.steps.base import StepContext, StepOutcome
 from app.steps.llm_extract import LLMExtractStep
-from app.models import User
+from app.credentials.service import get_llm_token_usage
+from app.credentials.models import CredentialKind
 from app.credentials.schemas import CredentialCreate
+from app.models import User
+from app.pipelines.models import Pipeline, PipelineVersion, Run, StepRun
 
 
 class TestLLMExtractSchemaValidation:
@@ -37,8 +40,6 @@ class TestLLMExtractRetry:
     async def test_token_budget_exceeded(self, db_session):
         """Step fails when token budget is exceeded."""
         from app.credentials.service import create_credential
-        from app.credentials.models import CredentialKind
-        from app.pipelines.models import Pipeline, PipelineVersion, Run, StepRun
 
         # Create user
         user = User(email="budget-test@example.com", password_hash="$2b$12$test")
@@ -144,9 +145,7 @@ class TestLLMExtractPerRunBudget:
     @pytest.mark.asyncio
     async def test_llm_calls_summed_by_run_id(self, db_session):
         """Token usage is tracked per run_id in llm_calls table."""
-        from app.credentials.service import record_llm_call, get_llm_token_usage
-        from app.models import User
-        from app.pipelines.models import Pipeline, PipelineVersion, Run, StepRun
+        from app.credentials.service import record_llm_call
 
         user = User(email="budget-run@example.com", password_hash="$2b$12$test")
         db_session.add(user)
