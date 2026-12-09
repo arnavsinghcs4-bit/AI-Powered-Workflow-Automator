@@ -165,7 +165,8 @@ class TestSubmitRunTask:
                 )
 
         # Verify run is succeeded
-        db_session.expire_all()
+        await db_session.refresh(run)
+        await db_session.refresh(step_run)
         result = await db_session.execute(select(Run).where(Run.id == run.id))
         run_row = result.scalar_one()
         assert run_row.status == "succeeded"
@@ -224,7 +225,8 @@ class TestSubmitRunTask:
                     definition=version.definition,
                 )
 
-        db_session.expire_all()
+        await db_session.refresh(run)
+        await db_session.refresh(step_run)
         result = await db_session.execute(select(Run).where(Run.id == run.id))
         run_row = result.scalar_one()
         assert run_row.status == "failed"
@@ -290,7 +292,8 @@ class TestSubmitRunTask:
 
             assert mock_client.request.call_count == 2  # Initial + 1 retry
 
-        db_session.expire_all()
+        await db_session.refresh(run)
+        await db_session.refresh(step_run)
         result = await db_session.execute(select(Run).where(Run.id == run.id))
         run_row = result.scalar_one()
         assert run_row.status == "succeeded"
@@ -360,7 +363,8 @@ class TestSubmitRunTask:
 
         assert mock_client.request.call_count == 3  # Initial + 2 retries
 
-        db_session.expire_all()
+        await db_session.refresh(run)
+        await db_session.refresh(step_run)
         result = await db_session.execute(select(Run).where(Run.id == run.id))
         run_row = result.scalar_one()
         assert run_row.status == "failed"
@@ -411,7 +415,8 @@ class TestSubmitRunTask:
                     definition=version.definition,
                 )
 
-        db_session.expire_all()
+        await db_session.refresh(run)
+        await db_session.refresh(step_run)
         result = await db_session.execute(select(Run).where(Run.id == run.id))
         run_row = result.scalar_one()
         assert run_row.status == "failed"
@@ -480,7 +485,7 @@ class TestSubmitRunTask:
                     definition=version.definition,
                 )
 
-        db_session.expire_all()
+        await db_session.refresh(run)
         result = await db_session.execute(select(Run).where(Run.id == run.id))
         run_row = result.scalar_one()
         assert run_row.status == "succeeded"
@@ -534,7 +539,8 @@ class TestSubmitRunTask:
                 )
 
         # Run should have been re-claimed and executed
-        db_session.expire_all()
+        await db_session.refresh(run)
+        await db_session.refresh(step_run)
         result = await db_session.execute(select(Run).where(Run.id == run.id))
         run_row = result.scalar_one()
         assert run_row.status == "succeeded"
